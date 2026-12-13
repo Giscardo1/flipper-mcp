@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- New `flipper_screenshot` tool returns what the Flipper's screen shows, as a
+  PNG or as block-character text. It reads one frame through the RPC protocol
+  qFlipper uses (`start_rpc_session` + screen stream), then hands the link back
+  to the CLI. The few protobuf messages are encoded by hand, so no new
+  dependency.
+
 ## 2026-11-27 — 0.7.3
 
 - Published to PyPI as `flipper-mcp-jamiew` (`uvx flipper-mcp-jamiew`) and

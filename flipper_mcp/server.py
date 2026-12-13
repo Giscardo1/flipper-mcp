@@ -21,11 +21,12 @@ from typing import Annotated, Literal
 
 import anyio.from_thread
 from mcp.server import MCPServer
+from mcp.server.mcpserver import Image
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
-from . import __version__
+from . import __version__, screen
 from .bridge import FlipperBridge, FlipperError
 from .registry import (
     MatchSummary,
@@ -641,6 +642,25 @@ def loader_info() -> str:
 def loader_list() -> str:
     """List all built-in apps launchable via ``loader open``."""
     return _get_bridge().send("loader list")
+
+
+@_tool(_READ)
+def flipper_screenshot(
+    as_text: bool = False,
+    scale: Annotated[int, Field(ge=1, le=16)] = 4,
+) -> Image | str:
+    """Capture what the Flipper's 128x64 screen shows right now.
+
+    Returns a PNG (black pixels on the orange backlight, enlarged by ``scale``)
+    or, with ``as_text``, the screen drawn with block characters. Use it after
+    launching an app or sending key presses to see which screen is open and
+    to read results the CLI does not print. Close qFlipper and lab.flipper.net
+    first: they hold the same serial port.
+    """
+    frame = _get_bridge().capture_screen()
+    if as_text:
+        return screen.frame_to_text(frame)
+    return Image(data=screen.frame_to_png(frame, scale), format="png")
 
 
 # -- recovery and introspection ---------------------------------------------
