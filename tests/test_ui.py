@@ -48,7 +48,7 @@ def test_normalize_key_rejects_unknown():
 def test_press_key_long():
     b = FakeBridge()
     ui.press_key(b, "down", press_type="long")
-    assert b.calls == ["input send down long"]
+    assert b.calls == ["input send down press", "input send down long", "input send down release"]
 
 
 def test_press_key_rejects_bad_type():
@@ -60,7 +60,14 @@ def test_press_key_rejects_bad_type():
 def test_press_key_normalizes_alias():
     b = FakeBridge()
     ui.press_key(b, "enter")
-    assert b.calls == ["input send ok short"]
+    assert b.calls == ["input send ok press", "input send ok short", "input send ok release"]
+
+
+@pytest.mark.parametrize("press_type", ["press", "release"])
+def test_press_key_sends_raw_press_and_release_alone(press_type):
+    b = FakeBridge()
+    ui.press_key(b, "ok", press_type=press_type)
+    assert b.calls == [f"input send ok {press_type}"]
 
 
 # -- hold_key --------------------------------------------------------------
@@ -123,8 +130,12 @@ def test_run_sequence_drives_bridge(monkeypatch):
     b = FakeBridge(reply="")
     out = ui.run_sequence(b, "ok,wait:0.2,long:down", step_delay_s=0.01)
     assert b.calls == [
+        "input send ok press",
         "input send ok short",
+        "input send ok release",
+        "input send down press",
         "input send down long",
+        "input send down release",
     ]
     # wait:0.2 + two step_delay_s=0.01
     assert slept == [0.01, 0.2, 0.01]

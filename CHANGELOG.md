@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Key presses now work on stock and Unleashed firmware. `flipper_press_key`
+  and `flipper_input_sequence` sent a bare `input send <key> short`; those
+  firmwares publish only that one event, and the GUI drops a short or long
+  press with no press before it, so menus did not move. Short and long
+  presses are now sent as press, short/long, release, like a real button.
+  Checked on Unleashed unlshd-097e.
+
 ## 2026-11-27 — 0.7.3
 
 - Published to PyPI as `flipper-mcp-jamiew` (`uvx flipper-mcp-jamiew`) and
