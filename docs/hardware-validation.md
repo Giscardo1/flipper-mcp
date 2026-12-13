@@ -66,7 +66,7 @@ means failure or incomplete hardware validation. The clock setter is **Skipped**
 | `flipper_input_sequence` | Command | Up/wait/down accepted in About. |
 | `flipper_interrupt` | Command | Ctrl-C returned; later commands worked. |
 | `flipper_press_key` | Command | Back/long Back exited tested apps. |
-| `flipper_screenshot` | Data | PNG and text frames captured on Momentum mntm-012 (macOS); CLI answered `uptime` right after. |
+| `flipper_screenshot` | Data | PNG, text and both captured on Momentum mntm-012 (macOS); vertical Tetris frame came out upright (64x128); CLI answered `uptime` right after. |
 | `free` | Data | Heap and pool statistics returned. |
 | `gpio_mode` | Command | PA7 configured as input. |
 | `gpio_read` | Data | PA7 returned 0; not a sensor test. |

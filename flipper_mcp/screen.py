@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import struct
 import zlib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from typing import NamedTuple
 
 WIDTH = 128
 HEIGHT = 64
@@ -28,6 +29,16 @@ _GUI_STOP_SCREEN_STREAM = 21
 _GUI_SCREEN_FRAME = 22
 # PB_Gui.ScreenFrame field numbers.
 _FRAME_DATA = 1
+_FRAME_ORIENTATION = 2
+
+# PB_Gui.ScreenOrientation. Apps drawn sideways (e.g. Tetris) still send a
+# 128x64 buffer; the orientation says how to turn it upright, as qFlipper does.
+HORIZONTAL, HORIZONTAL_FLIP, VERTICAL, VERTICAL_FLIP = 0, 1, 2, 3
+
+
+class Frame(NamedTuple):
+    data: bytes
+    orientation: int = HORIZONTAL
 
 
 def _varint(value: int) -> bytes:
@@ -93,7 +104,7 @@ def stop_session_request(command_id: int = 3) -> bytes:
     return _request(command_id, _STOP_SESSION)
 
 
-def first_frame(buf: bytes) -> bytes | None:
+def first_frame(buf: bytes) -> Frame | None:
     """Return the first complete screen frame in an RPC byte stream, if any."""
     pos = 0
     while pos < len(buf):
@@ -106,31 +117,44 @@ def first_frame(buf: bytes) -> bytes | None:
             return None
         for number, wire, value in _fields(buf[start:end]):
             if number == _GUI_SCREEN_FRAME and wire == 2 and isinstance(value, bytes):
-                for sub_number, sub_wire, data in _fields(value):
-                    if (
-                        sub_number == _FRAME_DATA
-                        and sub_wire == 2
-                        and isinstance(data, bytes)
-                        and len(data) >= FRAME_BYTES
-                    ):
-                        return data[:FRAME_BYTES]
+                data, orientation = None, HORIZONTAL
+                for sub_number, sub_wire, sub_value in _fields(value):
+                    if sub_number == _FRAME_DATA and sub_wire == 2 and isinstance(sub_value, bytes):
+                        data = sub_value
+                    elif sub_number == _FRAME_ORIENTATION and isinstance(sub_value, int):
+                        orientation = sub_value
+                if data is not None and len(data) >= FRAME_BYTES:
+                    return Frame(data[:FRAME_BYTES], orientation)
         pos = end
     return None
 
 
-def _pixel(frame: bytes, x: int, y: int) -> bool:
+def _pixel(data: bytes, x: int, y: int) -> bool:
     # Pages of 8 rows; bit 0 of each byte is the top row of its page.
-    return bool(frame[x + (y // 8) * WIDTH] >> (y % 8) & 1)
+    return bool(data[x + (y // 8) * WIDTH] >> (y % 8) & 1)
 
 
-def frame_to_png(frame: bytes, scale: int = 4) -> bytes:
+def upright(frame: Frame) -> tuple[int, int, Callable[[int, int], bool]]:
+    """Width, height and a pixel lookup for the frame turned the way it is read."""
+    data, o = frame.data, frame.orientation
+    if o == VERTICAL:  # rotate 90 degrees clockwise
+        return HEIGHT, WIDTH, lambda x, y: _pixel(data, y, HEIGHT - 1 - x)
+    if o == VERTICAL_FLIP:  # rotate 90 degrees counter-clockwise
+        return HEIGHT, WIDTH, lambda x, y: _pixel(data, WIDTH - 1 - y, x)
+    if o == HORIZONTAL_FLIP:  # rotate 180 degrees
+        return WIDTH, HEIGHT, lambda x, y: _pixel(data, WIDTH - 1 - x, HEIGHT - 1 - y)
+    return WIDTH, HEIGHT, lambda x, y: _pixel(data, x, y)
+
+
+def frame_to_png(frame: Frame, scale: int = 4) -> bytes:
     """Render a frame as a PNG: black pixels on the Flipper's orange backlight."""
     if not 1 <= scale <= 16:
         raise ValueError("scale must be between 1 and 16.")
+    width, height, pixel = upright(frame)
     on, off = b"\x00\x00\x00", b"\xff\x8c\x00"
     rows = bytearray()
-    for y in range(HEIGHT):
-        row = b"".join((on if _pixel(frame, x, y) else off) * scale for x in range(WIDTH))
+    for y in range(height):
+        row = b"".join((on if pixel(x, y) else off) * scale for x in range(width))
         rows += (b"\x00" + row) * scale
 
     def chunk(tag: bytes, data: bytes) -> bytes:
@@ -141,7 +165,7 @@ def frame_to_png(frame: bytes, scale: int = 4) -> bytes:
             + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
         )
 
-    header = struct.pack(">IIBBBBB", WIDTH * scale, HEIGHT * scale, 8, 2, 0, 0, 0)
+    header = struct.pack(">IIBBBBB", width * scale, height * scale, 8, 2, 0, 0, 0)
     return (
         b"\x89PNG\r\n\x1a\n"
         + chunk(b"IHDR", header)
@@ -150,13 +174,14 @@ def frame_to_png(frame: bytes, scale: int = 4) -> bytes:
     )
 
 
-def frame_to_text(frame: bytes) -> str:
+def frame_to_text(frame: Frame) -> str:
     """Render a frame with block characters, two pixel rows per line."""
+    width, height, pixel = upright(frame)
     lines = []
-    for y in range(0, HEIGHT, 2):
+    for y in range(0, height, 2):
         line = []
-        for x in range(WIDTH):
-            top, bottom = _pixel(frame, x, y), _pixel(frame, x, y + 1)
+        for x in range(width):
+            top, bottom = pixel(x, y), pixel(x, y + 1)
             line.append("█" if top and bottom else "▀" if top else "▄" if bottom else " ")
         lines.append("".join(line).rstrip())
     return "\n".join(lines)

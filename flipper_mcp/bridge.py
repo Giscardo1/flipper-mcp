@@ -319,8 +319,8 @@ class FlipperBridge:
         finally:
             self._interrupt_requested.clear()
 
-    def capture_screen(self, timeout: float = 5.0) -> bytes:
-        """Return one 128x64 screen frame (1024 bytes, 1 bit per pixel).
+    def capture_screen(self, timeout: float = 5.0) -> screen.Frame:
+        """Return one 128x64 screen frame (1024 bytes, 1 bit per pixel) and its orientation.
 
         Switches the link to the RPC protocol with ``start_rpc_session``, asks
         for a screen stream, keeps the first frame, then stops the stream and

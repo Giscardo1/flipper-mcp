@@ -15,6 +15,7 @@ import contextlib
 import os
 import re
 import threading
+import time as _time
 from datetime import datetime as _datetime
 from functools import wraps
 from typing import Annotated, Literal
@@ -646,21 +647,27 @@ def loader_list() -> str:
 
 @_tool(_READ)
 def flipper_screenshot(
-    as_text: bool = False,
+    output: Literal["png", "text", "both"] = "png",
     scale: Annotated[int, Field(ge=1, le=16)] = 4,
-) -> Image | str:
-    """Capture what the Flipper's 128x64 screen shows right now.
+    delay_s: Annotated[float, Field(ge=0, le=5)] = 0.0,
+) -> list[Image | str]:
+    """Capture what the Flipper's screen shows right now.
 
-    Returns a PNG (black pixels on the orange backlight, enlarged by ``scale``)
-    or, with ``as_text``, the screen drawn with block characters. Use it after
-    launching an app or sending key presses to see which screen is open and
-    to read results the CLI does not print. Close qFlipper and lab.flipper.net
+    ``output`` picks a PNG (black pixels on the orange backlight, enlarged by
+    ``scale``), block-character text, or both. Apps drawn sideways are turned
+    upright. ``delay_s`` waits before the capture so the screen can settle
+    after a key press or app launch. Close qFlipper and lab.flipper.net
     first: they hold the same serial port.
     """
+    if delay_s:
+        _time.sleep(delay_s)
     frame = _get_bridge().capture_screen()
-    if as_text:
-        return screen.frame_to_text(frame)
-    return Image(data=screen.frame_to_png(frame, scale), format="png")
+    parts: list[Image | str] = []
+    if output in ("png", "both"):
+        parts.append(Image(data=screen.frame_to_png(frame, scale), format="png"))
+    if output in ("text", "both"):
+        parts.append(screen.frame_to_text(frame))
+    return parts
 
 
 # -- recovery and introspection ---------------------------------------------

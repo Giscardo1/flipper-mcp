@@ -103,7 +103,7 @@ and distinguishes data, command acceptance, receiver checks, and failures.
 | Registry | Browse, describe, fetch, install, remove, validate |
 
 UI workflows send navigation inputs; they do not check the selected screen
-themselves. Call `flipper_screenshot` (PNG, or `as_text=true`) or `loader_info`
+themselves. Call `flipper_screenshot` (PNG, text or both; `delay_s` lets the screen settle) or `loader_info`
 to see where they landed. Bluetooth `bt hci_info` returns
 controller metadata, not nearby devices.
 
