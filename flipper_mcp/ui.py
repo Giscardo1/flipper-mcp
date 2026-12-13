@@ -13,6 +13,14 @@ would with the button pad. Building on top of that, this module adds:
 
 Results echo the CLI output, which is usually empty: ``input send`` is
 silent on success.
+
+Short and long presses are sent as ``press`` + ``short``/``long`` +
+``release``, the order real buttons produce. Stock and Unleashed firmware
+publish exactly the one event named on the command line, and the GUI's view
+dispatcher drops a ``short`` or ``long`` that no ``press`` preceded, so a bare
+``input send ok short`` does nothing there. Momentum adds the press and
+release itself; the extra pair is harmless because the dispatcher ignores a
+press or release that does not change the key's state.
 """
 
 from __future__ import annotations
@@ -68,6 +76,16 @@ def normalize_key(key: str) -> str:
 # -- single-key helpers ----------------------------------------------------
 
 
+def _send_input(bridge: CliSender, key: str, press_type: str) -> str:
+    """Send one input event, wrapping short/long in press and release."""
+    if press_type not in {"short", "long"}:
+        return bridge.send(f"input send {key} {press_type}")
+    bridge.send(f"input send {key} press")
+    out = bridge.send(f"input send {key} {press_type}")
+    bridge.send(f"input send {key} release")
+    return out
+
+
 def press_key(bridge: CliSender, key: str, press_type: str = "short") -> str:
     """Send a single synthetic keypress through the Flipper CLI.
 
@@ -79,7 +97,7 @@ def press_key(bridge: CliSender, key: str, press_type: str = "short") -> str:
         raise UIError(
             f"Unknown press type: {press_type!r}. Use 'short' | 'long' | 'press' | 'release'."
         )
-    return bridge.send(f"input send {canonical} {press_type}")
+    return _send_input(bridge, canonical, press_type)
 
 
 def hold_key(bridge: CliSender, key: str, duration_s: float) -> str:
@@ -162,7 +180,7 @@ def run_sequence(
             results.append(f"waited {step[1]}s")
             continue
         key, ptype = step[1]
-        results.append(bridge.send(f"input send {key} {ptype}"))
+        results.append(_send_input(bridge, key, ptype))
         time.sleep(step_delay_s)
     return results
 
