@@ -158,7 +158,7 @@ the tag, runs the tests, publishes to PyPI, and lists `server.json` in the MCP
 Registry with the tag's version.
 
 - [IR capture and playback](docs/ir-tv-probing.md)
-- [Transport and SDK notes](docs/dev-notes.md)
+- [Hardware test policy](docs/dev-notes.md)
 - [Changelog](CHANGELOG.md)
 - Historical research: [landscape](docs/landscape.md),
   [feature ideas](docs/feature-ideas.md), [opportunities](docs/opportunities.md)
