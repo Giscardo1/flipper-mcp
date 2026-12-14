@@ -46,6 +46,7 @@ def test_mcp_json_server_starts(name, mode, era):
 
     tools, result = asyncio.run(run())
     assert not result.is_error
+    assert {tool.name for tool in tools if tool.annotations is None} == UNANNOTATED
     for tool in tools:
         if tool.name in UNANNOTATED:
             continue

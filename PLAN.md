@@ -2,14 +2,7 @@
 
 Hardware testing paused September 22, 2026, and is not scheduled until the user returns. Host-side work since then is in the [changelog](CHANGELOG.md).
 
-## Current state
-
-- Released 0.7.3, published to PyPI and the MCP Registry. Main uses the official MCP SDK 2.3; 64 tools with hint annotations and the `rf_triage` prompt.
-- User updated the Flipper to Momentum **mntm-012**, commit `e1784e74`, built December 31, 2025. This is the observed installed version, not a check of the latest release.
-- All 64 tools were invoked on mntm-010; 63 were re-invoked on mntm-012, including ten safety-gate checks. The clock setter was deliberately skipped.
-- JVC **Power and Volume Up** produced distinct, repeatable RAW IR captures. One 69-sample Volume Up burst was sent at an assumed 38 kHz and 33% duty cycle. Firmware accepted it; **the user has not confirmed any TV response**.
-- TX was enabled only in an exited one-shot process. The normal MCP's disabled TX gate was verified afterward. `.mcp.json` was not changed.
-- Last observed device state: connected, no app running, LED/vibration off, PA7 input. Temporary storage and registry fixtures were removed. No SubGHz replay, credential writing, or emulation occurred.
+See [hardware validation](docs/hardware-validation.md) for past results. Check the current device before drawing conclusions from them.
 
 ## Resume in this order
 
