@@ -30,6 +30,8 @@ from collections.abc import Callable, Generator
 
 import serial
 
+from . import screen
+
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]|\x1b[=>]|\x1b\][^\x07]*\x07")
 PROMPT = ">:"
 
@@ -152,10 +154,13 @@ class FlipperBridge:
     # -- writing ------------------------------------------------------------
 
     def _write(self, payload: str) -> None:
+        self._write_bytes(payload.encode("utf-8"))
+
+    def _write_bytes(self, payload: bytes) -> None:
         if not self.alive:
             raise FlipperError("The Flipper serial link is closed or disconnected.")
         try:
-            self._ser.write(payload.encode("utf-8"))
+            self._ser.write(payload)
             self._ser.flush()
         except (serial.SerialException, OSError) as e:
             self._alive.clear()
@@ -313,6 +318,47 @@ class FlipperBridge:
                 return self._clean(self._snapshot())
         finally:
             self._interrupt_requested.clear()
+
+    def capture_screen(self, timeout: float = 5.0) -> screen.Frame:
+        """Return one 128x64 screen frame (1024 bytes, 1 bit per pixel) and its orientation.
+
+        Switches the link to the RPC protocol with ``start_rpc_session``, asks
+        for a screen stream, keeps the first frame, then stops the stream and
+        the session so the CLI prompt comes back for the next command.
+        """
+        with self._transaction(timeout):
+            self._drain()
+            self._write("start_rpc_session\r")
+            time.sleep(0.3)  # let the CLI echo the command and switch modes
+            self._drain()
+            frame = None
+            try:
+                self._write_bytes(screen.start_stream_request())
+                deadline = time.monotonic() + timeout
+                while frame is None:
+                    if not self.alive:
+                        raise FlipperError(
+                            "The Flipper serial link closed during the screen capture."
+                        )
+                    with self._lock:
+                        data = bytes(self._buf)
+                    frame = screen.first_frame(data)
+                    if frame is None:
+                        if time.monotonic() >= deadline:
+                            raise FlipperError(
+                                f"No screen frame arrived within {timeout:g}s. "
+                                "Close qFlipper or lab.flipper.net and retry."
+                            )
+                        time.sleep(0.02)
+            finally:
+                if self.alive:
+                    self._write_bytes(screen.stop_stream_request() + screen.stop_session_request())
+            time.sleep(0.3)
+            self._drain()
+            self._write("\r\n")
+            self._wait_quiet(timeout=3.0, quiet_ms=200)
+            self._drain()
+            return frame
 
     def write_file(
         self,

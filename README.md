@@ -98,12 +98,13 @@ and distinguishes data, command acceptance, receiver checks, and failures.
 | SubGHz | Decoded/RAW reception, offline RAW decoding, registry identification; gated replay/chat |
 | Infrared | Capture/identify, decoded transmission, universal database; gated RAW CLI replay |
 | RFID/NFC/iButton | Receive/read where firmware supports it; gated writes/emulation |
-| UI | Launch apps, inspect running app, button input, capture workflows |
+| UI | Launch apps, inspect running app, button input, capture workflows, screenshot of the display |
 | GPIO | Pin mode/read/write and I2C scan |
 | Registry | Browse, describe, fetch, install, remove, validate |
 
-UI workflows send navigation inputs; they cannot verify the selected screen.
-Check `loader_info` and the physical display. Bluetooth `bt hci_info` returns
+UI workflows send navigation inputs; they do not check the selected screen
+themselves. Call `flipper_screenshot` (PNG, text or both; `delay_s` lets the screen settle) or `loader_info`
+to see where they landed. Bluetooth `bt hci_info` returns
 controller metadata, not nearby devices.
 
 For an external CC1101, pass `device=1` to supported SubGHz receive tools or

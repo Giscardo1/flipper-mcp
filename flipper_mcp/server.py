@@ -15,17 +15,19 @@ import contextlib
 import os
 import re
 import threading
+import time as _time
 from datetime import datetime as _datetime
 from functools import wraps
 from typing import Annotated, Literal
 
 import anyio.from_thread
 from mcp.server import MCPServer
+from mcp.server.mcpserver import Image
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
-from . import __version__
+from . import __version__, screen
 from .bridge import FlipperBridge, FlipperError
 from .registry import (
     MatchSummary,
@@ -641,6 +643,31 @@ def loader_info() -> str:
 def loader_list() -> str:
     """List all built-in apps launchable via ``loader open``."""
     return _get_bridge().send("loader list")
+
+
+@_tool(_READ)
+def flipper_screenshot(
+    output: Literal["png", "text", "both"] = "png",
+    scale: Annotated[int, Field(ge=1, le=16)] = 4,
+    delay_s: Annotated[float, Field(ge=0, le=5)] = 0.0,
+) -> list[Image | str]:
+    """Capture what the Flipper's screen shows right now.
+
+    ``output`` picks a PNG (black pixels on the orange backlight, enlarged by
+    ``scale``), block-character text, or both. Apps drawn sideways are turned
+    upright. ``delay_s`` waits before the capture so the screen can settle
+    after a key press or app launch. Close qFlipper and lab.flipper.net
+    first: they hold the same serial port.
+    """
+    if delay_s:
+        _time.sleep(delay_s)
+    frame = _get_bridge().capture_screen()
+    parts: list[Image | str] = []
+    if output in ("png", "both"):
+        parts.append(Image(data=screen.frame_to_png(frame, scale), format="png"))
+    if output in ("text", "both"):
+        parts.append(screen.frame_to_text(frame))
+    return parts
 
 
 # -- recovery and introspection ---------------------------------------------
